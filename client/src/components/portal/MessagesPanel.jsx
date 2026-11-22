@@ -1,8 +1,15 @@
+/**
+ * @file Role-scoped messaging panel shared by the admin portal and employee
+ * portal. The composer supports three audience modes — Group (all / customers
+ * / staff / team), Individual (one team member) and Multi-select (checkboxes
+ * with select-all / clear) — plus a sent/received inbox with unread counts.
+ */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "../../lib/toast";
 import { useAppContext } from "../../context/AppContext";
 import {
 	adminOption,
+	AUDIENCE_GROUPS,
 	buildGroups,
 	describeRecipients,
 	matchRecipient,
@@ -13,6 +20,13 @@ import {
 	loadRecipients,
 	setMessageRead,
 } from "../../services/messageApi";
+
+/** Audience modes offered by the composer. @constant {Object[]} */
+const MODES = [
+	{ id: "group", label: "Group" },
+	{ id: "individual", label: "Individual" },
+	{ id: "multi", label: "Multi-select" },
+];
 
 /**
  * Format a stored date for compact display, falling back to the raw value.
@@ -76,6 +90,7 @@ const MessagesPanel = ({ role }) => {
 	const [search, setSearch] = useState("");
 	const [selected, setSelected] = useState([]);
 	const [sending, setSending] = useState(false);
+	const [mode, setMode] = useState("group");
 
 	/** Load messages plus the scoped recipient directory in parallel. */
 	const load = useCallback(async () => {
@@ -122,6 +137,16 @@ const MessagesPanel = ({ role }) => {
 	const unread = inbox.filter((message) => !message.read).length;
 
 	/**
+	 * Switch audience mode and clear the previous selection.
+	 * @param {string} next one of "group", "individual", "multi"
+	 * @returns {void}
+	 */
+	const changeMode = (next) => {
+		setMode(next);
+		setSelected([]);
+	};
+
+	/**
 	 * Add or remove a recipient/group chip by stable key.
 	 * @param {object} option picker option with a `key`
 	 * @returns {void}
@@ -133,6 +158,13 @@ const MessagesPanel = ({ role }) => {
 				: [...current, option],
 		);
 	};
+
+	/**
+	 * Select a single recipient/group (used by Group and Individual modes).
+	 * @param {object} option picker option
+	 * @returns {void}
+	 */
+	const selectSingle = (option) => setSelected([option]);
 
 	/**
 	 * Select a message and persist the read state optimistically.
@@ -163,7 +195,15 @@ const MessagesPanel = ({ role }) => {
 			return;
 		}
 		if (selected.length === 0) {
-			toast.error("Choose at least one recipient");
+			toast.error(mode === "group" ? "Choose an audience group" : "Choose at least one recipient");
+			return;
+		}
+		if (mode === "group" && selected[0].kind !== "group") {
+			toast.error("Choose an audience group");
+			return;
+		}
+		if (mode !== "group" && selected.some((option) => option.kind === "group")) {
+			toast.error("Choose team members, not a group");
 			return;
 		}
 		setSending(true);
@@ -178,8 +218,12 @@ const MessagesPanel = ({ role }) => {
 				label: group.label,
 				value: group.value || "",
 			}));
-		const toRole = groups.some((group) => group.type === "administrators") ||
-			recipients.some((recipient) => recipient.type === "role")
+		const toRole = groups.some(
+			(group) =>
+				group.type === "administrators" ||
+				group.type === "all" ||
+				group.type === "customers",
+		) || recipients.some((recipient) => recipient.type === "role")
 			? "admin"
 			: "employee";
 		const message = {
@@ -223,13 +267,23 @@ const MessagesPanel = ({ role }) => {
 		return options.filter((option) => matchRecipient(option, search));
 	}, [directory.employees, search]);
 
-	const groupChoices = useMemo(
-		() =>
-			(directory.groups.length
-				? directory.groups
-				: buildGroups(directory.employees, { employeeScope: role === "employee" })),
-		[directory.groups, directory.employees, role],
+	/** Real people (not role placeholders) for Individual and Multi-select. */
+	const peopleChoices = useMemo(
+		() => employeeChoices.filter((option) => option.type === "employee"),
+		[employeeChoices],
 	);
+
+	const groupChoices = useMemo(() => {
+		const derived = directory.groups.length
+			? directory.groups
+			: buildGroups(directory.employees, { employeeScope: role === "employee" });
+		const canonicalKeys = new Set(AUDIENCE_GROUPS.map((group) => group.key));
+		const extra = derived.filter((group) => !canonicalKeys.has(group.key));
+		const all = role === "employee"
+			? AUDIENCE_GROUPS.filter((group) => group.type !== "customers")
+			: AUDIENCE_GROUPS;
+		return [...all, ...extra].map((group) => ({ ...group, kind: "group" }));
+	}, [directory.groups, directory.employees, role]);
 
 	const active = useMemo(
 		() => messages.find((message) => message.id === selectedId) || null,
@@ -263,11 +317,33 @@ const MessagesPanel = ({ role }) => {
 					className="mt-4 space-y-4 rounded-2xl border border-primary-forest-green/10 bg-secondary-soft-beige/50 p-4"
 				>
 					<div>
-						<p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary-forest-green/55">
-							To {role === "employee" ? "(managers & administrators)" : "(employees, groups or administrators)"}
-						</p>
+						<p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary-forest-green/55">Audience</p>
+						<div
+							role="tablist"
+							aria-label="Audience mode"
+							className="mt-2 flex flex-wrap gap-1.5 rounded-full border border-primary-forest-green/10 bg-primary-warm-white/70 p-1"
+						>
+							{MODES.map((option) => (
+								<button
+									key={option.id}
+									type="button"
+									role="tab"
+									aria-selected={mode === option.id}
+									data-testid={`audience-mode-${option.id}`}
+									onClick={() => changeMode(option.id)}
+									className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+										mode === option.id
+											? "bg-primary-forest-green text-primary-cream shadow-sm"
+											: "text-primary-forest-green/65 hover:bg-primary-sage-green/15"
+									}`}
+								>
+									{option.label}
+								</button>
+							))}
+						</div>
+
 						{selected.length ? (
-							<div className="mt-2 flex flex-wrap gap-2" data-testid="recipient-chips">
+							<div className="mt-3 flex flex-wrap gap-2" data-testid="recipient-chips">
 								{selected.map((option, index) => (
 									<span
 										key={option.key}
@@ -288,21 +364,21 @@ const MessagesPanel = ({ role }) => {
 								))}
 							</div>
 						) : (
-							<p className="mt-2 text-xs text-primary-forest-green/50" data-testid="recipient-chips-empty">
-								No recipients selected yet.
+							<p className="mt-3 text-xs text-primary-forest-green/50" data-testid="recipient-chips-empty">
+								{mode === "group"
+									? "Choose an audience group below."
+									: mode === "individual"
+										? "Choose one team member below."
+										: "No team members selected yet."}
 							</p>
 						)}
-						<div className="mt-3 grid gap-3 md:grid-cols-2">
-							<div className="rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
-								<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">
-									Groups
-								</p>
-								<div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+
+						{mode === "group" ? (
+							<div className="mt-3 rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
+								<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">Groups</p>
+								<div className="grid gap-1.5 sm:grid-cols-2">
 									{groupChoices.map((group, index) => {
-										// `kind` marks a group selection without overwriting the
-										// group rule in `type` (e.g. "department" or "managers").
-										const option = { ...group, kind: "group" };
-										const checked = selected.some((item) => sameOption(item, option));
+										const checked = selected.some((item) => sameOption(item, group));
 										return (
 											<button
 												type="button"
@@ -311,8 +387,8 @@ const MessagesPanel = ({ role }) => {
 												data-group-type={group.type}
 												data-group-value={group.value || ""}
 												aria-pressed={checked}
-												onClick={() => toggleSelected(option)}
-												className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+												onClick={() => selectSingle(group)}
+												className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
 													checked
 														? "bg-secondary-golden-honey/20 text-primary-forest-green"
 														: "hover:bg-primary-sage-green/15"
@@ -325,24 +401,71 @@ const MessagesPanel = ({ role }) => {
 									})}
 								</div>
 							</div>
-							<div className="rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
-								<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">
-									People
-								</p>
+						) : (
+							<div className="mt-3 rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<p className="text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">
+										Team members {mode === "multi" ? `· ${selected.length} selected` : ""}
+									</p>
+									{mode === "multi" ? (
+										<div className="flex gap-2">
+											<button
+												type="button"
+												data-testid="recipients-select-all"
+												onClick={() => setSelected([...peopleChoices])}
+												className="rounded-full border border-primary-forest-green/15 px-2.5 py-1 text-[11px] font-medium transition hover:bg-primary-sage-green/15"
+											>
+												Select all
+											</button>
+											<button
+												type="button"
+												data-testid="recipients-clear"
+												onClick={() => setSelected([])}
+												className="rounded-full border border-primary-forest-green/15 px-2.5 py-1 text-[11px] font-medium transition hover:bg-primary-sage-green/15"
+											>
+												Clear
+											</button>
+										</div>
+									) : null}
+								</div>
 								<input
 									data-testid="recipient-search"
 									aria-label="Search recipients"
 									placeholder="Search by name, role or department"
 									value={search}
 									onChange={(event) => setSearch(event.target.value)}
-									className="w-full rounded-lg border border-primary-forest-green/10 bg-primary-warm-white px-2.5 py-1.5 text-xs outline-none focus:border-secondary-golden-honey/60"
+									className="mt-2 w-full rounded-lg border border-primary-forest-green/10 bg-primary-warm-white px-2.5 py-1.5 text-xs outline-none focus:border-secondary-golden-honey/60"
 								/>
-								<div className="mt-2 max-h-36 space-y-1 overflow-y-auto pr-1">
-									{employeeChoices.length === 0 ? (
-										<p className="px-2 py-3 text-xs text-primary-forest-green/50">No matches.</p>
+								<div className="mt-2 max-h-44 space-y-1 overflow-y-auto pr-1">
+									{peopleChoices.length === 0 ? (
+										<p className="px-2 py-3 text-xs text-primary-forest-green/50">No team members match.</p>
 									) : (
-										employeeChoices.map((option) => {
+										peopleChoices.map((option) => {
 											const checked = selected.some((item) => sameOption(item, option));
+											if (mode === "multi") {
+												return (
+													<label
+														key={option.key}
+														data-testid={`recipient-option-${option.employeeId || option.role}`}
+														className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition ${
+															checked ? "bg-secondary-golden-honey/15" : "hover:bg-primary-sage-green/15"
+														}`}
+													>
+														<input
+															type="checkbox"
+															checked={checked}
+															onChange={() => toggleSelected(option)}
+															className="h-3.5 w-3.5 accent-[#0a7c6d]"
+														/>
+														<span className="min-w-0">
+															<span className="block truncate font-medium">{optionLabel(option)}</span>
+															<span className="block truncate text-[11px] text-primary-forest-green/50">
+																{[option.position, option.department].filter(Boolean).join(" · ")}
+															</span>
+														</span>
+													</label>
+												);
+											}
 											return (
 												<button
 													type="button"
@@ -350,8 +473,8 @@ const MessagesPanel = ({ role }) => {
 													data-testid={`recipient-option-${option.employeeId || option.role}`}
 													data-employee-id={option.employeeId || ""}
 													aria-pressed={checked}
-													onClick={() => toggleSelected(option)}
-													className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+													onClick={() => selectSingle(option)}
+													className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
 														checked
 															? "bg-secondary-golden-honey/20 text-primary-forest-green"
 															: "hover:bg-primary-sage-green/15"
@@ -360,17 +483,17 @@ const MessagesPanel = ({ role }) => {
 													<span className="min-w-0">
 														<span className="block truncate font-medium">{optionLabel(option)}</span>
 														<span className="block truncate text-[11px] text-primary-forest-green/50">
-															{[option.position, option.department].filter(Boolean).join(" · ") || "Administrators"}
+															{[option.position, option.department].filter(Boolean).join(" · ")}
 														</span>
 													</span>
-													<span aria-hidden="true">{checked ? "✓" : "+"}</span>
+													<span aria-hidden="true">{checked ? "●" : "○"}</span>
 												</button>
 											);
 										})
 									)}
 								</div>
 							</div>
-						</div>
+						)}
 					</div>
 
 					<input
@@ -412,13 +535,21 @@ const MessagesPanel = ({ role }) => {
 						key={id}
 						data-testid={`message-folder-${id}`}
 						onClick={() => setFolder(id)}
-						className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+						className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition ${
 							folder === id
 								? "bg-primary-forest-green text-primary-cream"
 								: "text-primary-forest-green/60 hover:bg-primary-sage-green/15"
 						}`}
 					>
 						{label}
+						{id === "inbox" && unread ? (
+							<span
+								data-testid="messages-unread-badge"
+								className="rounded-full bg-secondary-golden-honey px-1.5 text-[10px] font-semibold text-primary-forest-green"
+							>
+								{unread}
+							</span>
+						) : null}
 					</button>
 				))}
 			</div>
@@ -426,7 +557,7 @@ const MessagesPanel = ({ role }) => {
 			<div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
 				<ul className="space-y-2">
 					{loading ? (
-						<li className="rounded-2xl border border-dashed border-primary-forest-green/15 p-6 text-center text-sm text-primary-forest-green/60">
+						<li className="haf-shimmer rounded-2xl border border-dashed border-primary-forest-green/15 p-6 text-center text-sm text-primary-forest-green/60">
 							Loading messages…
 						</li>
 					) : visible.length === 0 ? (

@@ -45,6 +45,19 @@ export const employeeOptions = (employees = []) =>
 	}));
 
 /**
+ * Canonical audience groups offered by the composer. These cover the whole
+ * shopper/staff population; department and role groups are derived separately
+ * by `buildGroups` and shown alongside them.
+ * @constant {Object[]}
+ */
+export const AUDIENCE_GROUPS = [
+	{ key: "group:all", type: "all", label: "Everyone" },
+	{ key: "group:customers", type: "customers", label: "Customers" },
+	{ key: "group:staff", type: "staff", label: "All staff" },
+	{ key: "group:team", type: "team", label: "Store team" },
+];
+
+/**
  * Build role groups plus one per real department/position from the directory.
  * Employee scope exposes only the management group (compose restriction).
  * @param {object[]} employees directory entries

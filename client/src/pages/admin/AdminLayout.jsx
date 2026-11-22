@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, Navigate } from "react-router-dom";
 import { useClerk } from "@clerk/clerk-react";
 import { assets } from "../../assets/assets";
 import { useAppContext } from "../../context/AppContext";
+import { useSettings } from "../../context/SettingsContext";
 import ThemeToggle from "../../components/ThemeToggle";
 import { openGlobalSearch } from "../../lib/searchEvents";
 import { toast } from "../../lib/toast";
@@ -12,53 +13,77 @@ const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const AdminLayout = () => {
 	const clerk = clerkEnabled ? useClerk() : null;
 	const { navigate, isAdmin, isAuthLoading, setUser, setIsAdmin } = useAppContext();
+	const { features } = useSettings();
 	// Category groups start collapsed; staff opt in to each group.
 	const [collapsed, setCollapsed] = useState({
 		Overview: true,
 		Inventory: true,
 		Operations: true,
+		Insights: true,
+		Growth: true,
 		HR: true,
 		Communication: true,
 		Employee: true,
+		Account: true,
 	});
 
 	const toggleGroup = (label) =>
 		setCollapsed((current) => ({ ...current, [label]: !current[label] }));
 
+	// `feature` ties a link to the Settings switches. Core links (dashboard,
+	// profile, settings, my portal) intentionally have none and stay visible.
 	const sidebarGroups = [
 		{
 			label: "Overview",
 			links: [
 				{ name: "dashboard", path: "/admin", icon: assets.list },
-				{ name: "orders", path: "/admin/orders", icon: assets.search },
+				{ name: "orders", path: "/admin/orders", icon: assets.search, feature: "orders" },
 			],
 		},
 		{
 			label: "Inventory",
 			links: [
-				{ name: "inventory", path: "/admin/inventory", icon: assets.list },
-				{ name: "add inventory", path: "/admin/add-inventory", icon: assets.addIcon },
+				{ name: "inventory", path: "/admin/inventory", icon: assets.list, feature: "catalog" },
+				{ name: "add inventory", path: "/admin/add-inventory", icon: assets.addIcon, feature: "catalog" },
 			],
 		},
 		{
 			label: "Operations",
-			links: [{ name: "schedule", path: "/admin/schedule", icon: assets.list }],
+			links: [
+				{ name: "schedule", path: "/admin/schedule", icon: assets.list, feature: "schedule" },
+				{ name: "customers", path: "/admin/customers", icon: assets.profile, feature: "customers" },
+			],
+		},
+		{
+			label: "Insights",
+			links: [
+				{ name: "reports", path: "/admin/reports", icon: assets.search, feature: "reports" },
+				{ name: "employees", path: "/admin/employees", icon: assets.profile, feature: "employees" },
+			],
+		},
+		{
+			label: "Growth",
+			links: [
+				{ name: "promotions", path: "/admin/promotions", icon: assets.list, feature: "promotions" },
+				{ name: "rewards", path: "/admin/rewards", icon: assets.coinIcon, feature: "rewards" },
+			],
 		},
 		{
 			label: "HR",
 			links: [
-				{ name: "directory", path: "/admin/hr", icon: assets.profile },
-				{ name: "payroll", path: "/admin/hr/payroll", icon: assets.coinIcon },
-				{ name: "time off", path: "/admin/hr/time-off", icon: assets.list },
-				{ name: "performance", path: "/admin/hr/performance", icon: assets.list },
-				{ name: "hr settings", path: "/admin/hr/settings", icon: assets.list },
+				{ name: "overview", path: "/admin/hr/overview", icon: assets.list, feature: "hr" },
+				{ name: "directory", path: "/admin/hr", icon: assets.profile, feature: "hr" },
+				{ name: "organization", path: "/admin/hr/organization", icon: assets.list, feature: "hr" },
+				{ name: "payroll", path: "/admin/hr/payroll", icon: assets.coinIcon, feature: "hr" },
+				{ name: "time off", path: "/admin/hr/time-off", icon: assets.list, feature: "hr" },
+				{ name: "performance", path: "/admin/hr/performance", icon: assets.list, feature: "hr" },
 			],
 		},
 		{
 			label: "Communication",
 			links: [
-				{ name: "messages", path: "/admin/messages", icon: assets.list },
-				{ name: "announcements", path: "/admin/announcements", icon: assets.list },
+				{ name: "messages", path: "/admin/messages", icon: assets.list, feature: "messages" },
+				{ name: "announcements", path: "/admin/announcements", icon: assets.list, feature: "announcements" },
 			],
 		},
 		{
@@ -67,9 +92,24 @@ const AdminLayout = () => {
 				{ name: "my portal", path: "/employee", icon: assets.profile },
 			],
 		},
+		{
+			label: "Account",
+			links: [
+				{ name: "profile", path: "/admin/profile", icon: assets.profile },
+				{ name: "settings", path: "/admin/settings", icon: assets.list },
+			],
+		},
 	];
 
-	const sidebarLinks = sidebarGroups.flatMap((group) => group.links);
+	// Disabled modules disappear from both the sidebar and the mobile strip.
+	const visibleGroups = sidebarGroups
+		.map((group) => ({
+			...group,
+			links: group.links.filter((item) => !item.feature || features[item.feature] !== false),
+		}))
+		.filter((group) => group.links.length > 0);
+
+	const sidebarLinks = visibleGroups.flatMap((group) => group.links);
 
 	const logout = async () => {
 		try {
@@ -126,6 +166,22 @@ const AdminLayout = () => {
 						<div className="hidden items-center rounded-full border border-primary-forest-green/10 bg-secondary-soft-beige/70 px-3 py-1.5 text-xs text-primary-forest-green/70 sm:flex">
 							{clerkEnabled ? "Clerk enabled" : "Local dev mode"}
 						</div>
+						<Link
+							to="/admin/profile"
+							aria-label="Admin profile"
+							title="Profile"
+							className="hidden rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15 sm:block"
+						>
+							Profile
+						</Link>
+						<Link
+							to="/admin/settings"
+							aria-label="Admin settings"
+							title="Settings"
+							className="hidden rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15 sm:block"
+						>
+							Settings
+						</Link>
 						<ThemeToggle />
 						<button
 							onClick={logout}
@@ -140,7 +196,7 @@ const AdminLayout = () => {
 			<div className="mx-auto flex min-h-[calc(100vh-65px)] max-w-7xl">
 				<aside className="fixed left-0 top-[65px] z-20 hidden h-[calc(100vh-65px)] w-64 shrink-0 overflow-y-auto border-r border-primary-forest-green/10 bg-primary-warm-white/45 p-4 backdrop-blur [scrollbar-width:thin] md:block lg:left-[max(0px,calc((100vw-80rem)/2))]">
 					<nav className="flex flex-col gap-2">
-						{sidebarGroups.map((group) => {
+						{visibleGroups.map((group) => {
 							const isCollapsed = Boolean(collapsed[group.label]);
 							return (
 								<div key={group.label} className="flex flex-col gap-1.5">

@@ -34,6 +34,16 @@ import Payroll from "./pages/admin/hr/Payroll";
 import TimeOff from "./pages/admin/hr/TimeOff";
 import Performance from "./pages/admin/hr/Performance";
 import HrSettings from "./pages/admin/hr/Settings";
+import HrOverview from "./pages/admin/hr/Overview";
+import HrOrganization from "./pages/admin/hr/Organization";
+import Customers from "./pages/admin/Customers";
+import Reports from "./pages/admin/Reports";
+import Promotions from "./pages/admin/Promotions";
+import Rewards from "./pages/admin/Rewards";
+import Employees from "./pages/admin/Employees";
+import AdminProfile from "./pages/admin/Profile";
+import AdminSettings from "./pages/admin/Settings";
+import FeatureGate from "./components/admin/FeatureGate";
 
 // The admin deployment shares this source with the client. Detect it by host
 // so /login renders the admin-styled sign-in without storefront nav/cart.
@@ -87,18 +97,61 @@ const App = () => {
 						element={<AdminLayout />}
 					>
 						<Route index element={<Dashboard />} />
-						<Route path="schedule" element={<Schedule />} />
+						{/* Core screens are never gated. */}
+						<Route path="profile" element={<AdminProfile />} />
+						<Route path="settings" element={<AdminSettings />} />
+						<Route
+							path="schedule"
+							element={<FeatureGate feature="schedule"><Schedule /></FeatureGate>}
+						/>
 						<Route
 							path="add-inventory"
-							element={<AddInventory />}
+							element={<FeatureGate feature="catalog"><AddInventory /></FeatureGate>}
 						/>
-						<Route path="inventory" element={<Inventory />} />
-						<Route path="orders" element={<Orders />} />
-						<Route path="announcements" element={<Announcements />} />
-						<Route path="messages" element={<Messages />} />
+						<Route
+							path="inventory"
+							element={<FeatureGate feature="catalog"><Inventory /></FeatureGate>}
+						/>
+						<Route
+							path="orders"
+							element={<FeatureGate feature="orders"><Orders /></FeatureGate>}
+						/>
+						<Route
+							path="announcements"
+							element={<FeatureGate feature="announcements"><Announcements /></FeatureGate>}
+						/>
+						<Route
+							path="messages"
+							element={<FeatureGate feature="messages"><Messages /></FeatureGate>}
+						/>
+						<Route
+							path="customers"
+							element={<FeatureGate feature="customers"><Customers /></FeatureGate>}
+						/>
+						<Route
+							path="reports"
+							element={<FeatureGate feature="reports"><Reports /></FeatureGate>}
+						/>
+						<Route
+							path="promotions"
+							element={<FeatureGate feature="promotions"><Promotions /></FeatureGate>}
+						/>
+						<Route
+							path="rewards"
+							element={<FeatureGate feature="rewards"><Rewards /></FeatureGate>}
+						/>
+						<Route
+							path="employees"
+							element={<FeatureGate feature="employees"><Employees /></FeatureGate>}
+						/>
 						{/* //^ HR suite (admin only, JWT-protected backend routes) */}
-						<Route path="hr" element={<HrShell />}>
+						<Route
+							path="hr"
+							element={<FeatureGate feature="hr"><HrShell /></FeatureGate>}
+						>
 							<Route index element={<EmployeeDirectory />} />
+							<Route path="overview" element={<HrOverview />} />
+							<Route path="organization" element={<HrOrganization />} />
 							<Route path="payroll" element={<Payroll />} />
 							<Route path="time-off" element={<TimeOff />} />
 							<Route path="performance" element={<Performance />} />

@@ -8,6 +8,7 @@ const TIMEOFF_KEY = "holisticaf-timeoff-requests";
 const AVAILABILITY_KEY = "holisticaf-availability";
 const ORDER_OVERRIDES_KEY = "holisticaf-order-status";
 const DEMO_ORDERS_KEY = "holisticaf-demo-orders";
+const ANNOUNCEMENT_META_KEY = "holisticaf-admin-announcement-meta";
 
 const daysFromNow = (days) => {
 	const date = new Date();
@@ -269,7 +270,11 @@ const localVisible = (message, role, employeeMeta = {}) => {
 	}
 	return groups.some((group) => {
 		switch (group.type) {
-			case "all-employees": return true;
+			case "all":
+			case "all-employees":
+			case "staff":
+			case "team": return true;
+			case "customers": return false; // shopper broadcasts stay out of staff inboxes
 			case "department": return employeeMeta.department === group.value;
 			case "role": return employeeMeta.position === group.value;
 			case "managers": return isManager(employeeMeta);
@@ -489,3 +494,25 @@ export const setOrderStatusOverride = (orderId, status) => {
 };
 
 export const getDemoOrders = () => read(DEMO_ORDERS_KEY, DEMO_ORDERS) || DEMO_ORDERS;
+
+// ---- Announcement presentation metadata -----------------------------------
+
+/**
+ * Read local pin/dismiss decisions keyed by announcement id.
+ * @returns {Object<string, {pinned?: boolean, dismissed?: boolean}>} metadata map
+ */
+export const getAnnouncementMeta = () => read(ANNOUNCEMENT_META_KEY, {}) || {};
+
+/**
+ * Persist one announcement presentation flag.
+ * @param {string} id announcement id
+ * @param {"pinned"|"dismissed"} field metadata field
+ * @param {boolean} value new value
+ * @returns {object} updated metadata map
+ */
+export const setAnnouncementMeta = (id, field, value) => {
+	const meta = getAnnouncementMeta();
+	meta[id] = { ...(meta[id] || {}), [field]: Boolean(value) };
+	write(ANNOUNCEMENT_META_KEY, meta);
+	return meta;
+};

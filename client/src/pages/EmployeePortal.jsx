@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "../lib/toast";
 import { useAppContext } from "../context/AppContext";
+import { useSettings } from "../context/SettingsContext";
 import {
 	DEMO_EMPLOYEE,
 	EMPLOYEE_STORAGE_KEY,
@@ -17,9 +18,9 @@ import SchedulePanel from "../components/portal/SchedulePanel";
 const EMPTY_FORM = { name: "", email: "", phone: "", address: "" };
 const TABS = [
 	{ id: "overview", label: "Overview" },
-	{ id: "orders", label: "Orders" },
-	{ id: "messages", label: "Messages" },
-	{ id: "schedule", label: "Schedule" },
+	{ id: "orders", label: "Orders", feature: "orders" },
+	{ id: "messages", label: "Messages", feature: "messages" },
+	{ id: "schedule", label: "Schedule", feature: "schedule" },
 ];
 
 const readLocalEmployee = () => {
@@ -42,6 +43,7 @@ const initialTab = () => {
 
 const EmployeePortal = () => {
 	const { axios, employee, setEmployee, navigate, currency } = useAppContext();
+	const { features } = useSettings();
 	const [profile, setProfile] = useState(() => employee || DEMO_EMPLOYEE);
 	const [shifts, setShifts] = useState(() => demoShifts());
 	const [form, setForm] = useState(EMPTY_FORM);
@@ -50,6 +52,11 @@ const EmployeePortal = () => {
 	const [offline, setOffline] = useState(false);
 	const [tab, setTab] = useState(initialTab);
 	const [orders, setOrders] = useState(() => getDemoOrders());
+
+	// Disabled modules disappear from the portal strip; a stale deep link
+	// falls back to Overview rather than rendering a hidden panel.
+	const visibleTabs = TABS.filter((item) => !item.feature || features[item.feature] !== false);
+	const activeTab = visibleTabs.some((item) => item.id === tab) ? tab : "overview";
 
 	const persistLocally = (data) => {
 		try {
@@ -249,13 +256,13 @@ const EmployeePortal = () => {
 				) : null}
 
 				<nav className="flex flex-wrap gap-2" aria-label="Employee portal sections">
-					{TABS.map((item) => (
+					{visibleTabs.map((item) => (
 						<button
 							key={item.id}
 							data-testid={`employee-tab-${item.id}`}
 							onClick={() => setTab(item.id)}
 							className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-								tab === item.id
+								activeTab === item.id
 									? "bg-primary-forest-green text-primary-cream shadow-sm"
 									: "border border-primary-forest-green/15 bg-primary-warm-white/70 text-primary-forest-green/75 hover:bg-primary-sage-green/15"
 							}`}
@@ -270,7 +277,7 @@ const EmployeePortal = () => {
 					))}
 				</nav>
 
-				{tab === "overview" ? (
+				{activeTab === "overview" ? (
 					<div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
 						<section className="rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/80 p-4 shadow-sm backdrop-blur md:p-5 lg:col-span-2">
 							<h2 className="text-lg font-semibold tracking-tight">My details</h2>
@@ -336,7 +343,7 @@ const EmployeePortal = () => {
 					</div>
 				) : null}
 
-				{tab === "orders" ? (
+				{activeTab === "orders" ? (
 					<div data-testid="employee-orders" className="space-y-4">
 						<div className="rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-5 shadow-sm backdrop-blur md:p-6">
 							<h2 className="text-2xl font-semibold tracking-tight">
@@ -385,7 +392,7 @@ const EmployeePortal = () => {
 					</div>
 				) : null}
 
-				{tab === "messages" ? (
+				{activeTab === "messages" ? (
 					<div className="space-y-4">
 						<div className="rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-5 shadow-sm backdrop-blur md:p-6">
 							<h2 className="text-2xl font-semibold tracking-tight">
@@ -399,7 +406,7 @@ const EmployeePortal = () => {
 					</div>
 				) : null}
 
-				{tab === "schedule" ? (
+				{activeTab === "schedule" ? (
 					<div className="space-y-4">
 						<div className="rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-5 shadow-sm backdrop-blur md:p-6">
 							<h2 className="text-2xl font-semibold tracking-tight">
@@ -418,7 +425,7 @@ const EmployeePortal = () => {
 					</div>
 				) : null}
 
-				{tab === "overview" ? (
+				{activeTab === "overview" ? (
 					<form onSubmit={handleSubmit} className="rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/80 p-4 shadow-sm backdrop-blur md:p-5">
 						<h2 className="text-lg font-semibold tracking-tight">Edit my info</h2>
 						<p className="text-xs text-primary-forest-green/55">Only your name, address, phone, and email can be changed.</p>

@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ClerkProvider } from "@clerk/clerk-react";
 import { ClerkAppContextProvider, LocalAppContextProvider } from "./context/AppContext.jsx";
+import SettingsProvider from "./context/SettingsContext.jsx";
 import { installHttpErrorHandling } from "./utils/http";
 import * as Sentry from "@sentry/react";
 
@@ -28,7 +29,9 @@ if (PUBLISHABLE_KEY) {
 		<BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
 			<ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/">
 				<ClerkAppContextProvider>
-					<App />
+					<SettingsProvider>
+						<App />
+					</SettingsProvider>
 				</ClerkAppContextProvider>
 			</ClerkProvider>
 		</BrowserRouter>,
@@ -37,7 +40,9 @@ if (PUBLISHABLE_KEY) {
 	root.render(
 		<BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
 			<LocalAppContextProvider>
-				<App />
+				<SettingsProvider>
+					<App />
+				</SettingsProvider>
 			</LocalAppContextProvider>
 		</BrowserRouter>,
 	);

@@ -4,7 +4,9 @@ import { useAppContext } from "../../../context/AppContext";
 import { ensureDemoAdminToken } from "../../../utils/demoAuth";
 
 const tabs = [
+	{ name: "Overview", to: "/admin/hr/overview", end: true },
 	{ name: "Employee directory", to: "/admin/hr", end: true },
+	{ name: "Organization", to: "/admin/hr/organization", end: false },
 	{ name: "Payroll", to: "/admin/hr/payroll", end: false },
 	{ name: "Time off", to: "/admin/hr/time-off", end: false },
 	{ name: "Performance", to: "/admin/hr/performance", end: false },

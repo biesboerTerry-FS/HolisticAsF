@@ -12,6 +12,7 @@ const Orders = () => {
 	const { currency, axios, isAdmin, isAuthLoading } = useAppContext();
 	const [orders, setOrders] = useState([]);
 	const [searchTerm, setSearchTerm] = useState("");
+	const [statusFilter, setStatusFilter] = useState("all");
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
 
@@ -71,7 +72,9 @@ const Orders = () => {
 		const matchesProduct = items.some((item) =>
 			String(item?.name || item?.product || "").toLowerCase().includes(search),
 		);
-		return matchesId || matchesProduct;
+		const matchesStatus = statusFilter === "all" ||
+			String(order?.status || "pending").toLowerCase() === statusFilter;
+		return (matchesId || matchesProduct) && matchesStatus;
 	});
 
 	return (
@@ -101,14 +104,25 @@ const Orders = () => {
 					</div>
 				) : null}
 
-				<div className="rounded-2xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-3 shadow-sm backdrop-blur md:p-4">
+				<div className="flex flex-col gap-3 rounded-2xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-3 shadow-sm backdrop-blur md:flex-row md:p-4">
 					<input
 						type="text"
 						placeholder="Search by order ID or product name..."
 						value={searchTerm}
 						onChange={(e) => setSearchTerm(e.target.value)}
+						aria-label="Search orders"
 						className="w-full rounded-xl border border-primary-forest-green/10 bg-secondary-soft-beige/80 px-4 py-3 text-sm outline-none transition focus:border-secondary-golden-honey/60 focus:ring-4 focus:ring-secondary-golden-honey/10"
 					/>
+					<select
+						value={statusFilter}
+						onChange={(e) => setStatusFilter(e.target.value)}
+						aria-label="Filter orders by status"
+						className="rounded-xl border border-primary-forest-green/10 bg-secondary-soft-beige/80 px-4 py-3 text-sm capitalize outline-none transition focus:border-secondary-golden-honey/60 md:min-w-44"
+					>
+						{["all", "pending", "preparing", "ready", "completed", "cancelled"].map((status) => (
+							<option key={status} value={status}>{status === "all" ? "All statuses" : status}</option>
+						))}
+					</select>
 				</div>
 
 				{loading ? (

@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { getHttpErrorMessage } from "../../utils/http";
 import { toast } from "../../lib/toast";
+import {
+	getAnnouncementMeta,
+	setAnnouncementMeta,
+} from "../../data/portalData";
 
 const TYPE_STYLES = {
 	info: "border-semantic-info/25 bg-semantic-info/10 text-semantic-info",
@@ -19,6 +23,8 @@ const Announcements = () => {
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState("");
+	const [meta, setMeta] = useState(() => getAnnouncementMeta());
+	const [showDismissed, setShowDismissed] = useState(false);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -35,6 +41,7 @@ const Announcements = () => {
 		} catch (err) {
 			setError(getHttpErrorMessage(err, "Failed to load announcements"));
 		} finally {
+			setMeta(getAnnouncementMeta());
 			setLoading(false);
 		}
 	}, [axios]);
@@ -42,6 +49,34 @@ const Announcements = () => {
 	useEffect(() => {
 		load();
 	}, [load]);
+
+	// Pinned bulletins float to the top; dismissed ones are hidden by default.
+	const ordered = [...announcements].sort((a, b) => {
+		const pinDiff = Number(Boolean(meta[b._id]?.pinned)) - Number(Boolean(meta[a._id]?.pinned));
+		if (pinDiff) return pinDiff;
+		return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+	});
+	const visibleAnnouncements = showDismissed
+		? ordered
+		: ordered.filter((item) => !meta[item._id]?.dismissed);
+	const pinnedCount = ordered.filter((item) => meta[item._id]?.pinned).length;
+	const dismissedCount = ordered.filter((item) => meta[item._id]?.dismissed).length;
+
+	/**
+	 * Persist a local pin or dismiss decision with a themed toast.
+	 * @param {object} item announcement row
+	 * @param {"pinned"|"dismissed"} field metadata field to flip
+	 * @returns {void}
+	 */
+	const updateMeta = (item, field) => {
+		const value = !meta[item._id]?.[field];
+		setMeta(setAnnouncementMeta(item._id, field, value));
+		toast.success(
+			field === "pinned"
+				? value ? "Announcement pinned" : "Announcement unpinned"
+				: value ? "Announcement dismissed" : "Announcement restored",
+		);
+	};
 
 	const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
@@ -238,10 +273,23 @@ const Announcements = () => {
 
 					<section className="overflow-hidden rounded-3xl border border-primary-forest-green/10 bg-primary-warm-white/75 shadow-sm backdrop-blur lg:col-span-3">
 						<div className="border-b border-primary-forest-green/10 px-4 py-4 md:px-5">
-							<h3 className="text-lg font-semibold tracking-tight">Posted announcements</h3>
-							<p className="mt-1 text-xs text-primary-forest-green/55">
-								{loading ? "Loading…" : `${announcements.length} total`}
-							</p>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<h3 className="text-lg font-semibold tracking-tight">Posted announcements</h3>
+									<p className="mt-1 text-xs text-primary-forest-green/55">
+										{loading ? "Loading…" : `${announcements.length} total · ${pinnedCount} pinned`}
+									</p>
+								</div>
+								{dismissedCount ? (
+									<button
+										type="button"
+										onClick={() => setShowDismissed((value) => !value)}
+										className="rounded-full border border-primary-forest-green/15 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15"
+									>
+										{showDismissed ? "Hide dismissed" : `Show dismissed (${dismissedCount})`}
+									</button>
+								) : null}
+							</div>
 						</div>
 
 						{loading ? (
@@ -250,13 +298,15 @@ const Announcements = () => {
 								<div className="h-20 animate-pulse rounded-2xl bg-primary-sage-green/10" />
 								<div className="h-20 animate-pulse rounded-2xl bg-primary-sage-green/10" />
 							</div>
-						) : announcements.length === 0 ? (
+						) : visibleAnnouncements.length === 0 ? (
 							<div className="p-8 text-center text-sm text-primary-forest-green/60">
-								No announcements yet. Post the first one using the form.
+								{announcements.length === 0
+									? "No announcements yet. Post the first one using the form."
+									: "All announcements are dismissed. Use “Show dismissed” to review them."}
 							</div>
 						) : (
 							<ul className="divide-y divide-primary-forest-green/8">
-								{announcements.map((item) => (
+								{visibleAnnouncements.map((item) => (
 									<li key={item._id} className={`p-4 md:p-5 ${editingId === item._id ? "bg-secondary-golden-honey/5" : ""}`}>
 										<div className="flex flex-wrap items-start justify-between gap-3">
 											<div className="min-w-0">
@@ -268,6 +318,12 @@ const Announcements = () => {
 													<span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${item.active ? "border-semantic-success/25 bg-semantic-success/10 text-semantic-success" : "border-primary-forest-green/15 bg-secondary-soft-beige/70 text-primary-forest-green/60"}`}>
 														{item.active ? "active" : "inactive"}
 													</span>
+													{meta[item._id]?.pinned ? (
+														<span className="inline-flex rounded-full border border-secondary-golden-honey/30 bg-secondary-golden-honey/10 px-2.5 py-0.5 text-[11px] font-medium">pinned</span>
+													) : null}
+													{meta[item._id]?.dismissed ? (
+														<span className="inline-flex rounded-full border border-primary-forest-green/15 px-2.5 py-0.5 text-[11px] font-medium text-primary-forest-green/55">dismissed</span>
+													) : null}
 												</div>
 												<p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-primary-forest-green/75">
 													{item.body}
@@ -288,6 +344,18 @@ const Announcements = () => {
 													className="rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15"
 												>
 													{item.active ? "Deactivate" : "Activate"}
+												</button>
+												<button
+													onClick={() => updateMeta(item, "pinned")}
+													className="rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15"
+												>
+													{meta[item._id]?.pinned ? "Unpin" : "Pin"}
+												</button>
+												<button
+													onClick={() => updateMeta(item, "dismissed")}
+													className="rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium transition hover:bg-primary-sage-green/15"
+												>
+													{meta[item._id]?.dismissed ? "Restore" : "Dismiss"}
 												</button>
 												<button
 													onClick={() => handleDelete(item)}
