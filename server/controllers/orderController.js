@@ -4,6 +4,10 @@ import Order from "../models/Order.js";
 import User from "../models/User.js";
 import Stripe from "stripe";
 import { recordDuration, recordMetric, startTimer } from "../utils/metrics.js";
+import {
+	sendOrderEmails,
+	sendLowStockAlert,
+} from "../src/email-templates/notify.js";
 
 let stripeClient;
 const getStripe = () => {
@@ -34,6 +38,7 @@ export const placeOrderCOD = async (request, response) => {
 		}
 
 		const processedItems = [];
+		const stockSnapshot = [];
 		let amount = 0;
 
 		for (const item of items) {
@@ -102,6 +107,12 @@ export const placeOrderCOD = async (request, response) => {
 				}
 			}
 
+			if (product?.stock !== undefined) {
+				stockSnapshot.push({ name: itemName, stock: product.stock });
+			} else if (product?.inStock === false) {
+				stockSnapshot.push({ name: itemName, stock: 0 });
+			}
+
 			const itemTotal = itemPrice * item.quantity;
 			amount += itemTotal;
 
@@ -146,6 +157,24 @@ export const placeOrderCOD = async (request, response) => {
 		console.log(
 			`Order linked to user. Total orders: ${updatedUser.orders.length}`,
 		);
+
+		// Best-effort email — failures are swallowed by the sender and must
+		// never break an order that has already been persisted.
+		await Promise.all([
+			sendOrderEmails({
+				customerName: updatedUser?.name,
+				customerEmail: updatedUser?.email || request.body?.email,
+				orderId: String(order._id),
+				items: processedItems.map(({ name, quantity, price }) => ({
+					name,
+					quantity,
+					price,
+				})),
+				total: totalAmount,
+				paymentType: "cod",
+			}),
+			sendLowStockAlert(stockSnapshot),
+		]);
 
 		outcome = "success";
 		return response.json({
@@ -242,20 +271,28 @@ export const placeOrderStripe = async (request, response) => {
 
 		const lineItems = [];
 		const processedItems = [];
+		const stockSnapshot = [];
 		let amount = 0;
 
 		for (const item of items) {
 			let price = Number(item.price) || 0;
 			let name = item.name || "Holistic product";
+			let product = null;
 
 			if (item.productSource === "kroger") {
-				const product = await KrogerProduct.findOne({ upc: item.productId });
+				product = await KrogerProduct.findOne({ upc: item.productId });
 				price = product?.offerPrice || product?.price || price;
 				name = product?.name || name;
 			} else if (String(item.productId).match(/^[a-f\d]{24}$/i)) {
-				const product = await Product.findById(item.productId);
+				product = await Product.findById(item.productId);
 				price = product?.offerPrice || product?.price || price;
 				name = product?.name || name;
+			}
+
+			if (product?.stock !== undefined) {
+				stockSnapshot.push({ name, stock: product.stock });
+			} else if (product?.inStock === false) {
+				stockSnapshot.push({ name, stock: 0 });
 			}
 
 			const unitAmount = Math.max(0, Math.round(price * 100));
@@ -307,6 +344,28 @@ export const placeOrderStripe = async (request, response) => {
 			cancel_url: `${origin}/cart?payment=cancelled`,
 			metadata: { orderId: String(order._id) },
 		});
+
+		// Customer confirmation + clearly-marked test receipt + ops alerts.
+		// The sender is best-effort so email errors cannot fail a checkout.
+		const customer = await User.findById(userId)
+			.select("name email")
+			.lean()
+			.catch(() => null);
+		await Promise.all([
+			sendOrderEmails({
+				customerName: customer?.name,
+				customerEmail: customer?.email || request.body?.email,
+				orderId: String(order._id),
+				items: processedItems.map(({ name, quantity, price }) => ({
+					name,
+					quantity,
+					price,
+				})),
+				total: order.amount,
+				paymentType: "stripe",
+			}),
+			sendLowStockAlert(stockSnapshot),
+		]);
 
 		outcome = "success";
 		recordMetric("checkout.completed", 1, {

@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../middleware/jwt.js";
 import { resolveUserId } from "../utils/resolveUser.js";
 import { crossSiteCookieOptions } from "../utils/cookies.js";
+import { sendWelcomeEmail } from "../src/email-templates/notify.js";
 
 // ^ register user: /api/user/register
 export const registerUser = async (request, response) => {
@@ -30,6 +31,9 @@ export const registerUser = async (request, response) => {
 			email,
 			password: hashedPassword,
 		});
+
+		// Best-effort welcome email — never blocks registration.
+		await sendWelcomeEmail({ name: user.name, email: user.email });
 
 		const token = jwt.sign({ id: user._id }, getJwtSecret(), {
 			expiresIn: "1d",
@@ -307,6 +311,8 @@ export const syncClerkUser = async (request, response) => {
 				name,
 				cartItems: {},
 			});
+			// Best-effort welcome email for newly synced accounts.
+			await sendWelcomeEmail({ name: user.name, email: user.email });
 		}
 
 		// Never return the stored password hash to the client.
