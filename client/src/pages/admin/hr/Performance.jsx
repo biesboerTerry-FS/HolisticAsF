@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "../../../lib/toast";
 import { useAppContext } from "../../../context/AppContext";
 import { getHttpErrorMessage } from "../../../utils/http";
 import { toYMD } from "../../../data/hrData";

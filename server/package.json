@@ -16,6 +16,7 @@
   "dependencies": {
     "@clerk/clerk-react": "^5.59.6",
     "@sentry/node": "^11.14.0",
+    "@vercel/functions": "^3.11.3",
     "axios": "^1.13.4",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.9.0",

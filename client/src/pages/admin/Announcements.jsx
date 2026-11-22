@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { getHttpErrorMessage } from "../../utils/http";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 
 const TYPE_STYLES = {
 	info: "border-semantic-info/25 bg-semantic-info/10 text-semantic-info",

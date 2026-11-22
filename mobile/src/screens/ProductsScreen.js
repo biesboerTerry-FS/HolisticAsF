@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   Image,
   StatusBar,
@@ -16,14 +15,23 @@ import ThemeToggle from "../components/ThemeToggle";
 import CartIcon from "../components/CartIcon";
 import { products } from "../data/catalog";
 import ProductModal from "../components/ProductModal";
+import { useToast } from "../components/Toast";
+import { EmptyState, SkeletonList } from "../components/ui";
 import { useCart } from "../context/CartContext";
 
 export default function ProductsScreen({ navigation }) {
   const { dark, theme } = useTheme();
   const themed = styles(theme, dark);
   const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
   const { count: cartCount, addItem } = useCart();
+  const { showSuccess } = useToast();
   const [selectedProduct, setSelectedProduct] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 260);
+    return () => clearTimeout(timer);
+  }, []);
 
   const filtered = products.filter((product) =>
     `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()),
@@ -31,7 +39,7 @@ export default function ProductsScreen({ navigation }) {
 
   const addToCart = (product) => {
     addItem(product);
-    Alert.alert("Added to cart", `${product.name} was added to your cart.`);
+    showSuccess(`${product.name} was added to your cart.`);
   };
 
   return (
@@ -74,32 +82,41 @@ export default function ProductsScreen({ navigation }) {
         )}
       </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={themed.list}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={themed.card} onPress={() => setSelectedProduct(item)}>
-            <Image source={{ uri: item.image }} style={themed.image} resizeMode="cover" />
-            <View style={themed.cardBody}>
-              <Text style={themed.cardCategory}>{item.category}</Text>
-              <Text style={themed.cardName}>{item.name}</Text>
-              <View style={themed.cardFooter}>
-                <Text style={themed.price}>{item.price}</Text>
-                <TouchableOpacity style={themed.addBtn} onPress={() => addToCart(item)}>
-                  <Text style={themed.addText}>add</Text>
-                </TouchableOpacity>
+      {loading ? (
+        <View style={themed.list}>
+          <SkeletonList theme={theme} count={4} />
+        </View>
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={themed.list}
+          renderItem={({ item }) => (
+            <TouchableOpacity style={themed.card} onPress={() => setSelectedProduct(item)}>
+              <Image source={{ uri: item.image }} style={themed.image} resizeMode="cover" />
+              <View style={themed.cardBody}>
+                <Text style={themed.cardCategory}>{item.category}</Text>
+                <Text style={themed.cardName}>{item.name}</Text>
+                <View style={themed.cardFooter}>
+                  <Text style={themed.price}>{item.price}</Text>
+                  <TouchableOpacity style={themed.addBtn} onPress={() => addToCart(item)}>
+                    <Text style={themed.addText}>add</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          </TouchableOpacity>
-        )}
-        ListEmptyComponent={
-          <View style={themed.empty}>
-            <Text style={themed.body}>No products found.</Text>
-            <Text style={themed.hint}>Try a different search term.</Text>
-          </View>
-        }
-      />
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              theme={theme}
+              title="No products found"
+              description="Try a different search term or browse another category."
+              actionLabel={query ? "Clear search" : undefined}
+              onAction={query ? () => setQuery("") : undefined}
+            />
+          }
+        />
+      )}
 
       <ProductModal
         product={selectedProduct}

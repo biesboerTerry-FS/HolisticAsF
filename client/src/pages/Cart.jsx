@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { assets, dummyAddress } from "../assets/assets";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 
 const Cart = () => {
 	const {

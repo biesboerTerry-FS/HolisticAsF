@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAppContext } from "../../context/AppContext";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 
 const AdminLogin = () => {
 	const { isAdmin, setIsAdmin, navigate, axios } = useAppContext();

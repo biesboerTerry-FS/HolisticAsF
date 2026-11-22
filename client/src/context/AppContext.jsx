@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@clerk/clerk-react";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 import { catalogProducts, catalogCategories } from "../data/catalog";
 import { ensureDemoAdminToken } from "../utils/demoAuth";
 
@@ -43,15 +43,22 @@ const useAppState = () => {
 		);
 	};
 
+	// A tiny beat keeps the shared skeleton visible while the catalog is
+	// "loaded", matching the API-backed lists in the admin portal.
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 280));
+
 	const fetchProducts = async (initialQuery = "healthy") => {
 		setLoading(true);
-		setProducts(filterCatalog(initialQuery));
+		const results = filterCatalog(initialQuery);
+		await settle();
+		setProducts(results);
 		setLoading(false);
 	};
 
 	const searchProducts = async (query) => {
 		setLoading(true);
 		const results = filterCatalog(query);
+		await settle();
 		setProducts(results);
 		if (results.length === 0) {
 			toast.error("No products found. Try a different search.");
@@ -66,6 +73,7 @@ const useAppState = () => {
 				item.path === category ||
 				item.text.toLowerCase() === String(category || "").toLowerCase(),
 		);
+		await settle();
 		setProducts(match ? catalogProducts.filter((product) => product.category === match.text) : catalogProducts);
 		setLoading(false);
 	};

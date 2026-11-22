@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import ProductCard from "./ProductCard";
 import { useAppContext } from "../context/AppContext";
+import { ProductGridSkeleton } from "./LoadingStates";
 
 const TopSellers = () => {
-	const { products } = useAppContext();
+	const { products, loading } = useAppContext();
 	const [featuredProducts, setFeaturedProducts] = useState([]);
 
 	useEffect(() => {
@@ -12,6 +13,7 @@ const TopSellers = () => {
 		}
 	}, [products]);
 
+	if (loading) return <ProductGridSkeleton count={5} />;
 	if (!featuredProducts || featuredProducts.length === 0) return null;
 
 	return (

@@ -4,7 +4,8 @@ import { useClerk } from "@clerk/clerk-react";
 import { assets } from "../../assets/assets";
 import { useAppContext } from "../../context/AppContext";
 import ThemeToggle from "../../components/ThemeToggle";
-import toast from "react-hot-toast";
+import { openGlobalSearch } from "../../lib/searchEvents";
+import { toast } from "../../lib/toast";
 
 const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
@@ -111,6 +112,17 @@ const AdminLayout = () => {
 						</div>
 					</Link>
 					<div className="flex items-center gap-2 md:gap-3">
+						<button
+							type="button"
+							onClick={openGlobalSearch}
+							aria-label="Open global search"
+							title="Search products, orders and employees (Ctrl/⌘ + K)"
+							className="flex cursor-pointer items-center gap-2 rounded-full border border-primary-forest-green/15 bg-primary-warm-white/70 px-3 py-1.5 text-xs font-medium shadow-sm transition hover:bg-primary-sage-green/15"
+						>
+							<img src={assets.search} alt="" className="h-3.5 w-3.5 opacity-70" />
+							<span className="hidden sm:inline">search</span>
+							<kbd className="rounded border border-primary-forest-green/15 px-1.5 py-0.5 text-[10px] opacity-60">⌘K</kbd>
+						</button>
 						<div className="hidden items-center rounded-full border border-primary-forest-green/10 bg-secondary-soft-beige/70 px-3 py-1.5 text-xs text-primary-forest-green/70 sm:flex">
 							{clerkEnabled ? "Clerk enabled" : "Local dev mode"}
 						</div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 import { useAppContext } from "../context/AppContext";
 import {
 	bootstrapProfile,

@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { ThemeProvider, useTheme } from "./src/theme/ThemeContext";
 import GradientBackground from "./src/components/GradientBackground";
 import { CartProvider } from "./src/context/CartContext";
+import { ToastProvider } from "./src/components/Toast";
 import HomeScreen from "./src/screens/HomeScreen";
 import ProductsScreen from "./src/screens/ProductsScreen";
 import CategoryScreen from "./src/screens/CategoryScreen";
@@ -50,7 +51,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <CartProvider>
-        <AppNavigator />
+        <ToastProvider>
+          <AppNavigator />
+        </ToastProvider>
       </CartProvider>
     </ThemeProvider>
   );

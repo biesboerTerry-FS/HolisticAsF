@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,9 +11,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { useToast } from "../components/Toast";
 
 export default function ContactScreen({ navigation }) {
   const { dark, theme } = useTheme();
+  const { showSuccess, showError } = useToast();
   const themed = styles(theme);
   const [form, setForm] = useState({ name: "", email: "", message: "" });
 
@@ -22,10 +23,10 @@ export default function ContactScreen({ navigation }) {
 
   const submit = () => {
     if (!form.name.trim() || !form.email.includes("@") || !form.message.trim()) {
-      Alert.alert("Missing information", "Please complete all fields with a valid email.");
+      showError("Please complete all fields with a valid email.");
       return;
     }
-    Alert.alert("Message sent!", "Thanks for reaching out. We'll respond soon.");
+    showSuccess("Thanks for reaching out. We'll respond soon.");
     setForm({ name: "", email: "", message: "" });
   };
 

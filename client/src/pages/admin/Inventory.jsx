@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { getHttpErrorMessage } from "../../utils/http";
+import { TableRowsSkeleton } from "../../components/LoadingStates";
 
 const Inventory = () => {
 	const { currency, axios } = useAppContext();
@@ -110,7 +111,9 @@ const Inventory = () => {
 							<tbody>
 								{loading ? (
 									<tr>
-										<td colSpan={4} className="px-4 py-10 text-center text-primary-forest-green/65">Loading inventory…</td>
+										<td colSpan={4} className="p-0">
+										<TableRowsSkeleton rows={5} columns={4} />
+									</td>
 									</tr>
 								) : filtered.length === 0 ? (
 									<tr>

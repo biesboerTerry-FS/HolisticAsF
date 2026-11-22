@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { EmptyState, SkeletonList } from "../components/ui";
 import { fetchAdminList } from "../api/admin";
 import { products as catalogProducts } from "../data/catalog";
 
@@ -95,9 +96,17 @@ export default function AdminListScreen({ navigation, route }) {
           }
           contentContainerStyle={themed.list}
           ListEmptyComponent={
-            <Text style={themed.empty}>
-              {loading ? "Loading…" : "Nothing here yet."}
-            </Text>
+            loading ? (
+              <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+                <SkeletonList theme={theme} count={4} />
+              </View>
+            ) : (
+              <EmptyState
+                theme={theme}
+                title="Nothing here yet"
+                description="Records will show up here as soon as they are available. Pull down to refresh."
+              />
+            )
           }
           renderItem={({ item }) => (
             <View style={themed.row}>

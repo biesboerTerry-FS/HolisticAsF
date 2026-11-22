@@ -2,12 +2,9 @@ import jwt from "jsonwebtoken";
 import Employee from "../models/Employee.js";
 import Shift from "../models/Shift.js";
 import { getJwtSecret } from "../middleware/jwt.js";
+import { crossSiteCookieOptions } from "../utils/cookies.js";
 
-const employeeCookieOptions = () => ({
-	httpOnly: true,
-	secure: process.env.NODE_ENV === "production",
-	sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
-});
+const employeeCookieOptions = () => crossSiteCookieOptions();
 
 // ^ demo employee session: /api/employees/demo-login
 // Issues a short-lived, self-service-only token for the demo employee portal.

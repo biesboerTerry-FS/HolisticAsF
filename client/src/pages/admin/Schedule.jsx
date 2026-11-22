@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 import { useAppContext } from "../../context/AppContext";
 import { getHttpErrorMessage } from "../../utils/http";
 import SchedulePanel from "../../components/portal/SchedulePanel";
@@ -34,7 +34,7 @@ const emptyShift = (date = toYMD(new Date())) => ({
 });
 
 const Schedule = () => {
-	const { axios, isAdmin } = useAppContext();
+	const { axios, isAdmin, isAuthLoading } = useAppContext();
 	const [employees, setEmployees] = useState([]);
 	const [shifts, setShifts] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -74,9 +74,10 @@ const Schedule = () => {
 	};
 
 	useEffect(() => {
+		if (isAuthLoading) return;
 		loadData();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [weekRange.start, weekRange.end]);
+	}, [weekRange.start, weekRange.end, isAuthLoading]);
 
 	const shiftsByDay = useMemo(() => {
 		const map = {};

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,23 +11,22 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { useToast } from "../components/Toast";
 import { DEMO_EMPLOYEE, setCachedEmployee } from "../api/employee";
 
 export default function LoginScreen({ navigation }) {
   const { dark, theme } = useTheme();
+  const { showSuccess, showError } = useToast();
   const themed = styles(theme, dark);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const signIn = () => {
     if (!email.includes("@") || password.length < 4) {
-      Alert.alert(
-        "Invalid credentials",
-        "Enter a valid email and a password of at least 4 characters.",
-      );
+      showError("Enter a valid email and a password of at least 4 characters.");
       return;
     }
-    Alert.alert("Welcome back", "You are signed in to your holisticAF account.");
+    showSuccess("You are signed in to your holisticAF account.");
     navigation.navigate("Home");
   };
 

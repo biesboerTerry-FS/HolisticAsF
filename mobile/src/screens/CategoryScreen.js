@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { Alert, FlatList, Image, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
 import CartIcon from "../components/CartIcon";
 import { categories, products } from "../data/catalog";
 import ProductModal from "../components/ProductModal";
+import { useToast } from "../components/Toast";
+import { EmptyState } from "../components/ui";
 import { useCart } from "../context/CartContext";
 
 export default function CategoryScreen({ navigation, route }) {
   const { dark, theme } = useTheme();
   const { addItem, count: cartCount } = useCart();
+  const { showSuccess } = useToast();
   const themed = styles(theme);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const categoryName = route.params?.category || "Category";
@@ -74,10 +77,13 @@ export default function CategoryScreen({ navigation, route }) {
           </TouchableOpacity>
         )}
         ListEmptyComponent={
-          <View style={themed.empty}>
-            <Text style={themed.body}>No items in this category yet.</Text>
-            <Text style={themed.hint}>Browse all products to see more.</Text>
-          </View>
+          <EmptyState
+            theme={theme}
+            title="Nothing in this category yet"
+            description="We're restocking this aisle. Browse all products to see more."
+            actionLabel="Browse all products"
+            onAction={() => navigation.navigate("Products")}
+          />
         }
       />
 
@@ -88,7 +94,7 @@ export default function CategoryScreen({ navigation, route }) {
         onAddToCart={(product) => {
           addItem(product);
           setSelectedProduct(null);
-          Alert.alert("Added to cart", `${product.name} was added to your cart.`);
+          showSuccess(`${product.name} was added to your cart.`);
         }}
         theme={theme}
         dark={dark}

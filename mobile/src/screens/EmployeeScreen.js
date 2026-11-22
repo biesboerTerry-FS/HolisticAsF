@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { EmptyState, SkeletonList } from "../components/ui";
 import {
   DEMO_EMPLOYEE,
   fetchEmployeeProfile,
@@ -104,7 +105,7 @@ export default function EmployeeScreen({ navigation }) {
         ) : null}
 
         {loading ? (
-          <Text style={themed.hint}>Loading your profile…</Text>
+          <SkeletonList theme={theme} count={3} />
         ) : (
           <>
             <View style={themed.infoCard}>
@@ -124,7 +125,11 @@ export default function EmployeeScreen({ navigation }) {
 
             <Text style={themed.section}>Upcoming shifts</Text>
             {shifts.length === 0 ? (
-              <Text style={themed.hint}>No upcoming shifts.</Text>
+              <EmptyState
+                theme={theme}
+                title="No upcoming shifts"
+                description="Your schedule will appear here once shifts are assigned."
+              />
             ) : (
               shifts.map((shift) => (
                 <View key={shift._id || shift.date} style={themed.shiftCard}>

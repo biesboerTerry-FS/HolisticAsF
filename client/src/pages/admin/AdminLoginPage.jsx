@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { assets } from "../../assets/assets";
 import { useAppContext } from "../../context/AppContext";
 import { ensureDemoAdminToken } from "../../utils/demoAuth";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 
 /**
  * Admin-only sign-in screen. Uses the same header/branding as the admin portal

@@ -3,6 +3,7 @@ import KrogerProduct from "../models/KrogerProduct.js";
 import Order from "../models/Order.js";
 import User from "../models/User.js";
 import Stripe from "stripe";
+import { recordDuration, recordMetric, startTimer } from "../utils/metrics.js";
 
 let stripeClient;
 const getStripe = () => {
@@ -14,6 +15,8 @@ const getStripe = () => {
 
 // ^ place order cod: /api/order/cod
 export const placeOrderCOD = async (request, response) => {
+	const startedAt = startTimer();
+	let outcome = "error";
 	try {
 		console.log("========== placeOrderCOD ==========");
 		const userId = request.user.id;
@@ -144,6 +147,7 @@ export const placeOrderCOD = async (request, response) => {
 			`Order linked to user. Total orders: ${updatedUser.orders.length}`,
 		);
 
+		outcome = "success";
 		return response.json({
 			success: true,
 			message: "Order placed successfully",
@@ -154,6 +158,12 @@ export const placeOrderCOD = async (request, response) => {
 		return response.json({
 			success: false,
 			message: error.message,
+		});
+	} finally {
+		recordMetric("orders.placed", 1, { outcome, method: "cod" });
+		recordDuration("orders.placed.duration_ms", startedAt, {
+			outcome,
+			method: "cod",
 		});
 	}
 };
@@ -217,6 +227,8 @@ export const getAllOrders = async (request, response) => {
 
 // ^ place order with Stripe Checkout (test mode): /api/order/payment
 export const placeOrderStripe = async (request, response) => {
+	const startedAt = startTimer();
+	let outcome = "error";
 	try {
 		const userId = request.user.id;
 		const { items, address } = request.body;
@@ -296,10 +308,26 @@ export const placeOrderStripe = async (request, response) => {
 			metadata: { orderId: String(order._id) },
 		});
 
+		outcome = "success";
+		recordMetric("checkout.completed", 1, {
+			outcome,
+			provider: "stripe",
+			environment: "test",
+		});
 		return response.json({ success: true, url: session.url });
 	} catch (error) {
 		console.error("Stripe checkout error:", error.message);
 		return response.json({ success: false, message: error.message });
+	} finally {
+		recordMetric("orders.placed", 1, { outcome, method: "stripe" });
+		recordDuration("orders.placed.duration_ms", startedAt, {
+			outcome,
+			method: "stripe",
+		});
+		recordDuration("checkout.duration_ms", startedAt, {
+			provider: "stripe",
+			outcome,
+		});
 	}
 };
 
@@ -316,6 +344,8 @@ const FULFILLMENT_STATUSES = new Set([
 
 // ^ update order status by id (admin or employee): PATCH /api/order/:id/status
 export const updateOrderStatusById = async (request, response) => {
+	const startedAt = startTimer();
+	let outcome = "error";
 	try {
 		const { id } = request.params;
 		const { status } = request.body || {};
@@ -335,6 +365,7 @@ export const updateOrderStatusById = async (request, response) => {
 				.status(404)
 				.json({ success: false, message: "Order not found." });
 		}
+		outcome = "success";
 		return response.json({
 			success: true,
 			message: "Status updated",
@@ -342,6 +373,11 @@ export const updateOrderStatusById = async (request, response) => {
 		});
 	} catch (error) {
 		return response.json({ success: false, message: error.message });
+	} finally {
+		recordMetric("orders.status_updated", 1, { outcome });
+		recordDuration("orders.status_updated.duration_ms", startedAt, {
+			outcome,
+		});
 	}
 };
 

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   ScrollView,
   StatusBar,
@@ -18,6 +17,7 @@ import { categories, products } from "../data/catalog";
 import { useCart } from "../context/CartContext";
 import { fetchActiveAnnouncements } from "../api/admin";
 import { getCachedEmployee } from "../api/employee";
+import { useToast } from "../components/Toast";
 
 const HERO_IMAGE =
   "https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=1400&q=80";
@@ -40,6 +40,7 @@ const DEFAULT_ANNOUNCEMENT = {
 export default function HomeScreen({ navigation }) {
   const { dark, theme } = useTheme();
   const { count: cartCount } = useCart();
+  const { showSuccess, showError } = useToast();
   const themed = styles(theme, dark);
   const [email, setEmail] = useState("");
   const [announcement, setAnnouncement] = useState(null);
@@ -64,10 +65,10 @@ export default function HomeScreen({ navigation }) {
 
   const subscribe = () => {
     if (!email.includes("@") || !email.includes(".")) {
-      Alert.alert("Invalid email", "Please enter a valid email address.");
+      showError("Please enter a valid email address.");
       return;
     }
-    Alert.alert("Subscribed!", "Thanks for joining the holisticAF newsletter.");
+    showSuccess("Thanks for joining the holisticAF newsletter!");
     setEmail("");
   };
 

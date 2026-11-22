@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { assets } from "../assets/assets";
 import { useAppContext } from "../context/AppContext";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 
 const InputField = ({ type, placeholder, name, handleChange, address }) => (
 	<input

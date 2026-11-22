@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAppContext } from "../context/AppContext";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 // import { assets } from "../assets/assets";
 
 const ProductSearch = () => {

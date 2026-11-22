@@ -21,7 +21,7 @@ const StatCard = ({ label, value, hint, tone = "default" }) => {
 };
 
 const Dashboard = () => {
-	const { axios, currency, isAdmin } = useAppContext();
+	const { axios, currency, isAdmin, isAuthLoading } = useAppContext();
 	const [orders, setOrders] = useState([]);
 	const [inventoryCount, setInventoryCount] = useState(0);
 	const [loading, setLoading] = useState(true);
@@ -65,11 +65,12 @@ const Dashboard = () => {
 			setLoading(false);
 		};
 
+		if (isAuthLoading) return undefined;
 		load();
 		return () => {
 			active = false;
 		};
-	}, [axios]);
+	}, [axios, isAuthLoading]);
 
 	const stats = useMemo(() => {
 		const totalOrders = orders.length;

@@ -1,11 +1,8 @@
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../middleware/jwt.js";
+import { crossSiteCookieOptions } from "../utils/cookies.js";
 
-const cookieOptions = () => ({
-	httpOnly: true,
-	secure: process.env.NODE_ENV === "production",
-	sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
-});
+const cookieOptions = () => crossSiteCookieOptions();
 
 // ^ admin login: /api/admin/login
 export const adminLogin = async (request, response) => {

@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { assets } from "../../assets/assets";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 import { getHttpErrorMessage } from "../../utils/http";
 import OrderStatusControl from "../../components/portal/OrderStatusControl";
+import { EmptyState, OrderListSkeleton } from "../../components/LoadingStates";
 import { getDemoOrders, getOrderOverrides } from "../../data/portalData";
 import { ensureDemoAdminToken } from "../../utils/demoAuth";
 
 const Orders = () => {
-	const { currency, axios, isAdmin } = useAppContext();
+	const { currency, axios, isAdmin, isAuthLoading } = useAppContext();
 	const [orders, setOrders] = useState([]);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [loading, setLoading] = useState(true);
@@ -55,9 +56,12 @@ const Orders = () => {
 	};
 
 	useEffect(() => {
+		// Wait until the demo admin session has been issued; fetching earlier
+		// produces an avoidable 401 before isAdmin becomes true.
+		if (isAuthLoading) return;
 		fetchOrders();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [isAuthLoading]);
 
 	const filteredOrders = orders.filter((order) => {
 		const search = searchTerm.toLowerCase();
@@ -108,11 +112,7 @@ const Orders = () => {
 				</div>
 
 				{loading ? (
-					<div className="space-y-3">
-						{[1, 2, 3].map((i) => (
-							<div key={i} className="h-28 animate-pulse rounded-2xl border border-primary-forest-green/10 bg-primary-warm-white/60" />
-						))}
-					</div>
+					<OrderListSkeleton />
 				) : filteredOrders.length > 0 ? (
 					filteredOrders.map((order, index) => (
 						<div key={order._id || index} className="rounded-2xl border border-primary-forest-green/10 bg-primary-warm-white/75 p-4 shadow-sm backdrop-blur transition hover:shadow-md md:p-5">
@@ -162,11 +162,16 @@ const Orders = () => {
 						</div>
 					))
 				) : (
-					<div className="rounded-3xl border border-dashed border-primary-forest-green/20 bg-primary-warm-white/60 p-10 text-center shadow-sm">
-						<p className="text-primary-forest-green/65">
-							{searchTerm ? "No orders match your search." : "No orders found."}
-						</p>
-					</div>
+					<EmptyState
+						title={searchTerm ? "No orders match your search" : "No orders yet"}
+						description={
+							searchTerm
+								? "Try another order ID or product name."
+								: "New customer orders will appear here as soon as they are placed."
+						}
+						actionLabel={searchTerm ? "Clear search" : undefined}
+						onAction={searchTerm ? () => setSearchTerm("") : undefined}
+					/>
 				)}
 			</div>
 		</div>

@@ -11,7 +11,7 @@ const isPending = (order) => (order.status || "pending").toLowerCase() === "pend
 
 /** Recent pending orders — shared by the admin and employee dashboards. */
 const PendingOrdersWidget = ({ limit = 4, detailsPath = "/admin/orders" }) => {
-	const { axios, currency, isAdmin } = useAppContext();
+	const { axios, currency, isAdmin, isAuthLoading } = useAppContext();
 	const [orders, setOrders] = useState(() => getDemoOrders());
 
 	useEffect(() => {
@@ -29,11 +29,12 @@ const PendingOrdersWidget = ({ limit = 4, detailsPath = "/admin/orders" }) => {
 				// Keep the seeded demo orders visible when the API is unavailable.
 			}
 		};
+		if (isAuthLoading) return undefined;
 		load();
 		return () => {
 			active = false;
 		};
-	}, [axios, isAdmin]);
+	}, [axios, isAdmin, isAuthLoading]);
 
 	const pending = useMemo(() => {
 		const overrides = getOrderOverrides();

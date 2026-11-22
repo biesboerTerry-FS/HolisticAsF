@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   ScrollView,
   StatusBar,
@@ -14,6 +13,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { useToast } from "../components/Toast";
 import { useCart } from "../context/CartContext";
 
 const API_URL =
@@ -21,6 +21,7 @@ const API_URL =
 
 export default function CheckoutScreen({ navigation }) {
   const { dark, theme } = useTheme();
+  const { showError } = useToast();
   const themed = styles(theme, dark);
   const { items, count, total, clear } = useCart();
   const [placing, setPlacing] = useState(false);
@@ -63,7 +64,7 @@ export default function CheckoutScreen({ navigation }) {
       // Open the Stripe test-mode Checkout session (web + native via Linking).
       await Linking.openURL(data.url);
     } catch (error) {
-      Alert.alert("Checkout failed", error.message || "Please try again.");
+      showError(error.message || "Please try again.");
     } finally {
       setPlacing(false);
     }
@@ -125,8 +126,8 @@ export default function CheckoutScreen({ navigation }) {
           )}
         </TouchableOpacity>
         <Text style={themed.hint}>
-          Demo checkout — no real payment is taken. You'll be sent to Stripe's
-          test-mode Checkout page.
+          Demo checkout — no real payment is taken. You&apos;ll be sent to
+          Stripe&apos;s test-mode Checkout page.
         </Text>
       </ScrollView>
     </SafeAreaView>

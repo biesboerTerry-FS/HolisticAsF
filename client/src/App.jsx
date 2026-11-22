@@ -1,6 +1,7 @@
 import React from "react";
-import { Toaster } from "react-hot-toast";
 import { Route, Routes, useLocation } from "react-router-dom";
+import ThemedToaster from "./components/ThemedToaster";
+import GlobalSearch from "./components/GlobalSearch";
 import { useAppContext } from "./context/AppContext";
 import Navbar from "./components/Navbar";
 import Login from "./components/Login";
@@ -52,7 +53,8 @@ const App = () => {
 		<div className="text-default flex flex-col min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(157,191,175,0.18),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(224,160,48,0.10),transparent_30%)] bg-secondary-soft-beige">
 			{hideStorefrontChrome ? null : <Navbar />}
 			{showUserLogin && !hideStorefrontChrome ? <Login /> : null}
-			<Toaster />
+			<ThemedToaster />
+			<GlobalSearch admin={hideStorefrontChrome} />
 
 			<div
 				className={`${

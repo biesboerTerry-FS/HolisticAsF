@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAppContext } from "../context/AppContext";
 import ProductSearch from "../components/ProductSearch";
 import ProductCard from "../components/ProductCard";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 
 const Products = () => {
 	const { products, loading, addToCart, navigate } = useAppContext();

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../middleware/jwt.js";
 import { resolveUserId } from "../utils/resolveUser.js";
+import { crossSiteCookieOptions } from "../utils/cookies.js";
 
 // ^ register user: /api/user/register
 export const registerUser = async (request, response) => {
@@ -33,12 +34,9 @@ export const registerUser = async (request, response) => {
 		const token = jwt.sign({ id: user._id }, getJwtSecret(), {
 			expiresIn: "1d",
 		});
-		response.cookie("token", token, {
-			httpOnly: true,
-			secure: process.env.NODE_ENV === "production",
-			sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
+		response.cookie("token", token, crossSiteCookieOptions({
 			maxAge: 7 * 24 * 60 * 60 * 1000,
-		});
+		}));
 
 		return response.json({
 			success: true,
@@ -88,12 +86,9 @@ export const loginUser = async (request, response) => {
 			expiresIn: "7d",
 		});
 
-		response.cookie("token", token, {
-			httpOnly: true,
-			secure: process.env.NODE_ENV === "production",
-			sameSite: "strict",
+		response.cookie("token", token, crossSiteCookieOptions({
 			maxAge: 7 * 24 * 60 * 60 * 1000,
-		});
+		}));
 
 		return response.json({
 			success: true,
@@ -133,11 +128,7 @@ export const isAuth = async (request, response) => {
 // ^ user logout: /api/user/logout
 export const logoutUser = async (request, response) => {
 	try {
-		response.clearCookie("token", {
-			httpOnly: true,
-			secure: process.env.NODE_ENV === "production",
-			sameSite: process.env.NODE_ENV === "production" ? "strict" : "none",
-		});
+		response.clearCookie("token", crossSiteCookieOptions());
 		return response.json({
 			success: true,
 			message: "Successfully logged out.",
@@ -281,12 +272,9 @@ export const demoUserLogin = async (_request, response) => {
 		const token = jwt.sign({ id: user._id }, getJwtSecret(), {
 			expiresIn: "12h",
 		});
-		response.cookie("token", token, {
-			httpOnly: true,
-			secure: process.env.NODE_ENV === "production",
-			sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
+		response.cookie("token", token, crossSiteCookieOptions({
 			maxAge: 12 * 60 * 60 * 1000,
-		});
+		}));
 
 		return response.json({
 			success: true,

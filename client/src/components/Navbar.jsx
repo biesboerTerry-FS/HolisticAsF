@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useClerk } from "@clerk/clerk-react";
 import { assets } from "../assets/assets";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 import { useAppContext } from "../context/AppContext";
 import ThemeToggle from "./ThemeToggle";
+import { openGlobalSearch } from "../lib/searchEvents";
 
 const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
@@ -191,6 +192,18 @@ const Navbar = () => {
 					<img src={assets.search} alt="search" className="w-4 h-4 text-secondary-deep-forest" />
 				</div>
 
+				<button
+					type="button"
+					onClick={openGlobalSearch}
+					aria-label="Open global search"
+					title="Search everything (Ctrl/⌘ + K)"
+					className="hidden lg:flex cursor-pointer items-center gap-2 rounded-full border border-primary-forest-green/25 bg-primary-warm-white/70 px-3 py-1.5 text-xs transition hover:bg-primary-sage-green/15"
+				>
+					<img src={assets.search} alt="" className="h-3.5 w-3.5 opacity-70" />
+					search all
+					<kbd className="rounded border border-primary-forest-green/15 px-1.5 py-0.5 text-[10px] opacity-60">⌘K</kbd>
+				</button>
+
 				<NavLink to={"/"}>home</NavLink>
 				<NavLink to={"/products"}>products</NavLink>
 				<NavLink to={"/profile"}>my profile</NavLink>
@@ -248,6 +261,14 @@ const Navbar = () => {
 			</div>
 
 			<div className="flex items-center gap-4 sm:hidden">
+				<button
+					type="button"
+					onClick={openGlobalSearch}
+					aria-label="Open global search"
+					className="cursor-pointer border-none bg-transparent p-0"
+				>
+					<img src={assets.search} alt="search" className="h-5 w-5 opacity-80" />
+				</button>
 				<ThemeToggle />
 				<div onClick={() => navigate("/cart")} className="relative cursor-pointer">
 					<img src={assets.cart} alt="cart" className="w-6 opacity-80" />
@@ -264,6 +285,16 @@ const Navbar = () => {
 
 			{open && (
 				<div className="flex sm:hidden fixed inset-0 top-[60px] bg-secondary-soft-beige shadow-md py-8 flex-col items-center gap-3 px-5 text-2xl z-50 min-h-screen overflow-y-auto">
+					<input
+						type="text"
+						placeholder="search all products"
+						value={searchQuery}
+						onChange={(event) => {
+							setSearchQuery(event.target.value);
+							setOpen(false);
+						}}
+						className="w-full max-w-sm rounded-full border border-primary-forest-green/25 bg-primary-warm-white px-5 py-3 text-base text-primary-forest-green outline-none placeholder:text-primary-forest-green/50"
+					/>
 					<NavLink to={"/"} onClick={() => setOpen(false)}>home</NavLink>
 					<NavLink to={"/products"} onClick={() => setOpen(false)}>products</NavLink>
 					<NavLink to={"/profile"} onClick={() => setOpen(false)}>my profile</NavLink>

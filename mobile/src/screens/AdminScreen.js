@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeToggle from "../components/ThemeToggle";
+import { useToast } from "../components/Toast";
 
 const SECTIONS = [
   { title: "Inventory", endpoint: "/api/inventory/inventory", hint: "Products and stock" },
@@ -22,6 +22,7 @@ const SECTIONS = [
 
 export default function AdminScreen({ navigation }) {
   const { dark, theme } = useTheme();
+  const { showError } = useToast();
   const themed = styles(theme, dark);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,10 +30,7 @@ export default function AdminScreen({ navigation }) {
 
   const login = () => {
     if (!email.includes("@") || password.length < 4) {
-      Alert.alert(
-        "Invalid credentials",
-        "Enter a valid email and a password of at least 4 characters.",
-      );
+      showError("Enter a valid email and a password of at least 4 characters.");
       return;
     }
     setLoggedIn(true);

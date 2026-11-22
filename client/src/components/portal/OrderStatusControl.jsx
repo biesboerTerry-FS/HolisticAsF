@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "../../lib/toast";
 import { useAppContext } from "../../context/AppContext";
 import { setOrderStatusOverride } from "../../data/portalData";
 import { ensureDemoAdminToken } from "../../utils/demoAuth";

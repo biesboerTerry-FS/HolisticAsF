@@ -1,5 +1,5 @@
 import axios from "axios";
-import toast from "react-hot-toast";
+import { toast } from "../lib/toast";
 
 export function getHttpErrorMessage(error, fallback = "Something went wrong") {
 	if (!error) return fallback;
