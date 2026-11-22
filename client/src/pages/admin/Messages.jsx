@@ -12,7 +12,7 @@ const Messages = () => (
 					Team <span className="text-secondary-golden-honey">messages</span>
 				</h2>
 				<p className="mt-1 text-sm text-primary-forest-green/65">
-					Review messages from employees and customers.
+					Review conversations and compose messages to individual team members, groups or departments.
 				</p>
 			</div>
 			<MessagesPanel role="admin" />

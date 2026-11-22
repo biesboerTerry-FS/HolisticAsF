@@ -1,11 +1,24 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "../../lib/toast";
+import { useAppContext } from "../../context/AppContext";
 import {
-	getMessages,
-	markMessageRead,
-	sendMessage,
-} from "../../data/portalData";
+	adminOption,
+	buildGroups,
+	describeRecipients,
+	matchRecipient,
+} from "../../data/messageRecipients";
+import {
+	createMessage,
+	loadMessages,
+	loadRecipients,
+	setMessageRead,
+} from "../../services/messageApi";
 
+/**
+ * Format a stored date for compact display, falling back to the raw value.
+ * @param {string|Date} value message date
+ * @returns {string} localized short date
+ */
 const formatDate = (value) => {
 	if (!value) return "—";
 	const date = new Date(value);
@@ -18,42 +31,210 @@ const formatDate = (value) => {
 			});
 };
 
-/** Role-scoped inbox with read/unread state and a detail view. */
+/**
+ * Label shown for a selected recipient or group chip.
+ * @param {{kind?: string, type?: string, label?: string, name?: string, employeeId?: string}} option
+ * @returns {string} human-readable label
+ */
+const optionLabel = (option) => {
+	if (!option) return "";
+	if (option.kind === "group") return option.label || "";
+	if (option.type === "role") return "Store administrators";
+	return option.name || option.employeeId || "";
+};
+
+const sameOption = (a, b) => Boolean(a && b && a.key === b.key);
+
+/**
+ * Role-scoped inbox with Inbox/Sent folders and a directory-backed composer.
+ * Admin can target any employee, group or administrator; employees only see
+ * management and administrator targets (also enforced by the API).
+ * @param {{role: "admin"|"employee"}} props portal role
+ * @returns {JSX.Element} messages panel
+ */
 const MessagesPanel = ({ role }) => {
-	const [messages, setMessages] = useState(() => getMessages(role));
+	const { axios, employee } = useAppContext();
+	const employeeId = employee?.employeeId || "demo-employee-1";
+	const employeeName = employee?.name || "Team member";
+	const employeeMeta = useMemo(
+		() => ({
+			employeeId,
+			name: employeeName,
+			department: employee?.department || "Sales floor",
+			position: employee?.position || "Staff",
+		}),
+		[employee, employeeId, employeeName],
+	);
+
+	const [messages, setMessages] = useState([]);
+	const [loading, setLoading] = useState(true);
 	const [selectedId, setSelectedId] = useState(null);
 	const [composing, setComposing] = useState(false);
+	const [folder, setFolder] = useState("inbox");
 	const [form, setForm] = useState({ subject: "", body: "" });
+	const [directory, setDirectory] = useState({ employees: [], groups: [] });
+	const [search, setSearch] = useState("");
+	const [selected, setSelected] = useState([]);
+	const [sending, setSending] = useState(false);
 
-	const selected = useMemo(
-		() => messages.find((message) => message.id === selectedId) || null,
-		[messages, selectedId],
+	/** Load messages plus the scoped recipient directory in parallel. */
+	const load = useCallback(async () => {
+		setLoading(true);
+		try {
+			const [messageResult, recipientResult] = await Promise.all([
+				loadMessages(axios, role, employeeMeta),
+				loadRecipients(axios, role, employeeId),
+			]);
+			setMessages(messageResult.messages);
+			setDirectory({
+				employees: recipientResult.employees,
+				groups: recipientResult.groups,
+			});
+		} catch (error) {
+			toast.error(error?.message || "Unable to load messages.");
+		} finally {
+			setLoading(false);
+		}
+	}, [axios, role, employeeId, employeeMeta]);
+
+	useEffect(() => {
+		load();
+	}, [load]);
+
+	/**
+	 * Classify a message as sent by the current actor (vs. received).
+	 * @param {object} message message to classify
+	 * @returns {boolean} true for messages authored by this portal user
+	 */
+	const isOutgoing = useCallback(
+		(message) =>
+			role === "admin"
+				? message.fromRole === "admin"
+				: message.fromRole === "employee" &&
+					(message.senderEmployeeId === employeeId ||
+						(!message.senderEmployeeId && message.sender === employeeName)),
+		[role, employeeId, employeeName],
 	);
-	const unread = messages.filter((message) => !message.read).length;
 
-	const openMessage = (message) => {
-		setSelectedId(message.id);
-		setMessages(markMessageRead(message.id));
+	const inbox = messages.filter((message) => !isOutgoing(message));
+	const sent = messages.filter(isOutgoing);
+	const visible = folder === "sent" ? sent : inbox;
+	const unread = inbox.filter((message) => !message.read).length;
+
+	/**
+	 * Add or remove a recipient/group chip by stable key.
+	 * @param {object} option picker option with a `key`
+	 * @returns {void}
+	 */
+	const toggleSelected = (option) => {
+		setSelected((current) =>
+			current.some((item) => sameOption(item, option))
+				? current.filter((item) => !sameOption(item, option))
+				: [...current, option],
+		);
 	};
 
-	const submit = (event) => {
+	/**
+	 * Select a message and persist the read state optimistically.
+	 * @param {object} message message row that was clicked
+	 * @returns {void}
+	 */
+	const openMessage = (message) => {
+		setSelectedId(message.id);
+		if (!message.read) {
+			setMessages((current) =>
+				current.map((item) =>
+					item.id === message.id ? { ...item, read: true } : item,
+				),
+			);
+			setMessageRead(axios, role, message.id, employeeId);
+		}
+	};
+
+	/**
+	 * Validate and send the composed message, then switch to the Sent folder.
+	 * @param {React.FormEvent} event submit event
+	 * @returns {Promise<void>}
+	 */
+	const submit = async (event) => {
 		event.preventDefault();
 		if (!form.subject.trim()) {
 			toast.error("Please add a subject");
 			return;
 		}
-		sendMessage({
+		if (selected.length === 0) {
+			toast.error("Choose at least one recipient");
+			return;
+		}
+		setSending(true);
+		const recipients = selected
+			.filter((option) => option.kind !== "group")
+			.map((option) => ({ ...option }));
+		const groups = selected
+			.filter((option) => option.kind === "group")
+			.map((group) => ({
+				key: group.key,
+				type: group.type,
+				label: group.label,
+				value: group.value || "",
+			}));
+		const toRole = groups.some((group) => group.type === "administrators") ||
+			recipients.some((recipient) => recipient.type === "role")
+			? "admin"
+			: "employee";
+		const message = {
+			key: `msg-${Date.now()}`,
 			fromRole: role,
-			toRole: role === "admin" ? "employee" : "admin",
-			sender: role === "admin" ? "Store Manager" : "Jordan Rivera",
+			toRole,
+			sender: role === "admin" ? "Store Manager" : employeeName,
+			senderEmployeeId: role === "employee" ? employeeId : "",
 			subject: form.subject.trim(),
 			body: form.body.trim(),
-		});
-		setMessages(getMessages(role));
-		setForm({ subject: "", body: "" });
-		setComposing(false);
-		toast.success("Message sent");
+			recipients,
+			groups,
+		};
+		try {
+			const result = await createMessage(axios, role, message);
+			setMessages((current) =>
+				[result.message || message, ...current].sort(
+					(a, b) => new Date(b.date) - new Date(a.date),
+				),
+			);
+			setForm({ subject: "", body: "" });
+			setSelected([]);
+			setSearch("");
+			setComposing(false);
+			setFolder("sent");
+			toast.success("Message sent");
+		} catch (error) {
+			toast.error(error?.message || "Unable to send message.");
+		} finally {
+			setSending(false);
+		}
 	};
+
+	const employeeChoices = useMemo(() => {
+		const options = [...directory.employees];
+		if (!options.some((option) => option.type === "role")) {
+			options.push(adminOption());
+		} else if (!options.some((option) => option.type === "role" && option.role === "admin")) {
+			options.push(adminOption());
+		}
+		return options.filter((option) => matchRecipient(option, search));
+	}, [directory.employees, search]);
+
+	const groupChoices = useMemo(
+		() =>
+			(directory.groups.length
+				? directory.groups
+				: buildGroups(directory.employees, { employeeScope: role === "employee" })),
+		[directory.groups, directory.employees, role],
+	);
+
+	const active = useMemo(
+		() => messages.find((message) => message.id === selectedId) || null,
+		[messages, selectedId],
+	);
 
 	return (
 		<section
@@ -68,6 +249,7 @@ const MessagesPanel = ({ role }) => {
 					</p>
 				</div>
 				<button
+					data-testid="compose-toggle"
 					onClick={() => setComposing((value) => !value)}
 					className="rounded-full bg-primary-forest-green px-4 py-2 text-sm font-medium text-primary-cream transition hover:opacity-90"
 				>
@@ -78,8 +260,119 @@ const MessagesPanel = ({ role }) => {
 			{composing ? (
 				<form
 					onSubmit={submit}
-					className="mt-4 space-y-3 rounded-2xl border border-primary-forest-green/10 bg-secondary-soft-beige/50 p-4"
+					className="mt-4 space-y-4 rounded-2xl border border-primary-forest-green/10 bg-secondary-soft-beige/50 p-4"
 				>
+					<div>
+						<p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary-forest-green/55">
+							To {role === "employee" ? "(managers & administrators)" : "(employees, groups or administrators)"}
+						</p>
+						{selected.length ? (
+							<div className="mt-2 flex flex-wrap gap-2" data-testid="recipient-chips">
+								{selected.map((option, index) => (
+									<span
+										key={option.key}
+										data-testid={`recipient-chip-${index}`}
+										className="inline-flex items-center gap-1.5 rounded-full border border-secondary-golden-honey/40 bg-secondary-golden-honey/10 px-3 py-1 text-xs font-medium"
+									>
+										{optionLabel(option)}
+										<button
+											type="button"
+											data-testid={`remove-recipient-${index}`}
+											aria-label={`Remove ${optionLabel(option)}`}
+											onClick={() => toggleSelected(option)}
+											className="rounded-full px-1 text-primary-forest-green/60 transition hover:bg-primary-forest-green/10 hover:text-primary-forest-green"
+										>
+											×
+										</button>
+									</span>
+								))}
+							</div>
+						) : (
+							<p className="mt-2 text-xs text-primary-forest-green/50" data-testid="recipient-chips-empty">
+								No recipients selected yet.
+							</p>
+						)}
+						<div className="mt-3 grid gap-3 md:grid-cols-2">
+							<div className="rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
+								<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">
+									Groups
+								</p>
+								<div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+									{groupChoices.map((group, index) => {
+										// `kind` marks a group selection without overwriting the
+										// group rule in `type` (e.g. "department" or "managers").
+										const option = { ...group, kind: "group" };
+										const checked = selected.some((item) => sameOption(item, option));
+										return (
+											<button
+												type="button"
+												key={group.key}
+												data-testid={`group-option-${group.type}-${index}`}
+												data-group-type={group.type}
+												data-group-value={group.value || ""}
+												aria-pressed={checked}
+												onClick={() => toggleSelected(option)}
+												className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+													checked
+														? "bg-secondary-golden-honey/20 text-primary-forest-green"
+														: "hover:bg-primary-sage-green/15"
+												}`}
+											>
+												<span className="truncate">{group.label}</span>
+												<span aria-hidden="true">{checked ? "✓" : "+"}</span>
+											</button>
+										);
+									})}
+								</div>
+							</div>
+							<div className="rounded-xl border border-primary-forest-green/10 bg-primary-warm-white/70 p-3">
+								<p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-primary-forest-green/50">
+									People
+								</p>
+								<input
+									data-testid="recipient-search"
+									aria-label="Search recipients"
+									placeholder="Search by name, role or department"
+									value={search}
+									onChange={(event) => setSearch(event.target.value)}
+									className="w-full rounded-lg border border-primary-forest-green/10 bg-primary-warm-white px-2.5 py-1.5 text-xs outline-none focus:border-secondary-golden-honey/60"
+								/>
+								<div className="mt-2 max-h-36 space-y-1 overflow-y-auto pr-1">
+									{employeeChoices.length === 0 ? (
+										<p className="px-2 py-3 text-xs text-primary-forest-green/50">No matches.</p>
+									) : (
+										employeeChoices.map((option) => {
+											const checked = selected.some((item) => sameOption(item, option));
+											return (
+												<button
+													type="button"
+													key={option.key}
+													data-testid={`recipient-option-${option.employeeId || option.role}`}
+													data-employee-id={option.employeeId || ""}
+													aria-pressed={checked}
+													onClick={() => toggleSelected(option)}
+													className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+														checked
+															? "bg-secondary-golden-honey/20 text-primary-forest-green"
+															: "hover:bg-primary-sage-green/15"
+													}`}
+												>
+													<span className="min-w-0">
+														<span className="block truncate font-medium">{optionLabel(option)}</span>
+														<span className="block truncate text-[11px] text-primary-forest-green/50">
+															{[option.position, option.department].filter(Boolean).join(" · ") || "Administrators"}
+														</span>
+													</span>
+													<span aria-hidden="true">{checked ? "✓" : "+"}</span>
+												</button>
+											);
+										})
+									)}
+								</div>
+							</div>
+						</div>
+					</div>
+
 					<input
 						aria-label="Message subject"
 						placeholder="Subject"
@@ -101,21 +394,47 @@ const MessagesPanel = ({ role }) => {
 					/>
 					<button
 						type="submit"
-						className="rounded-full bg-primary-forest-green px-4 py-2 text-sm font-medium text-primary-cream"
+						data-testid="send-message"
+						disabled={sending}
+						className="rounded-full bg-primary-forest-green px-4 py-2 text-sm font-medium text-primary-cream transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
 					>
-						Send message
+						{sending ? "Sending…" : "Send message"}
 					</button>
 				</form>
 			) : null}
 
+			<div className="mt-4 flex gap-2 border-b border-primary-forest-green/10 pb-2">
+				{[
+					["inbox", `Inbox (${inbox.length})`],
+					["sent", `Sent (${sent.length})`],
+				].map(([id, label]) => (
+					<button
+						key={id}
+						data-testid={`message-folder-${id}`}
+						onClick={() => setFolder(id)}
+						className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+							folder === id
+								? "bg-primary-forest-green text-primary-cream"
+								: "text-primary-forest-green/60 hover:bg-primary-sage-green/15"
+						}`}
+					>
+						{label}
+					</button>
+				))}
+			</div>
+
 			<div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
 				<ul className="space-y-2">
-					{messages.length === 0 ? (
+					{loading ? (
+						<li className="rounded-2xl border border-dashed border-primary-forest-green/15 p-6 text-center text-sm text-primary-forest-green/60">
+							Loading messages…
+						</li>
+					) : visible.length === 0 ? (
 						<li className="rounded-2xl border border-dashed border-primary-forest-green/15 p-6 text-center text-sm text-primary-forest-green/60">
 							No messages yet.
 						</li>
 					) : (
-						messages.map((message) => (
+						visible.map((message) => (
 							<li key={message.id}>
 								<button
 									onClick={() => openMessage(message)}
@@ -128,7 +447,7 @@ const MessagesPanel = ({ role }) => {
 								>
 									<div className="flex items-start justify-between gap-2">
 										<p className="flex items-center gap-2 truncate text-sm font-medium">
-											{!message.read ? (
+											{!message.read && folder === "inbox" ? (
 												<span
 													aria-label="Unread"
 													className="h-2 w-2 shrink-0 rounded-full bg-secondary-golden-honey"
@@ -143,6 +462,11 @@ const MessagesPanel = ({ role }) => {
 									<p className="mt-1 truncate text-xs text-primary-forest-green/60">
 										From {message.sender}
 									</p>
+									{folder === "sent" ? (
+										<p className="mt-0.5 truncate text-[11px] text-primary-forest-green/50">
+											To {describeRecipients(message)}
+										</p>
+									) : null}
 								</button>
 							</li>
 						))
@@ -150,17 +474,18 @@ const MessagesPanel = ({ role }) => {
 				</ul>
 
 				<div className="rounded-2xl border border-primary-forest-green/10 bg-secondary-soft-beige/40 p-4">
-					{selected ? (
+					{active ? (
 						<>
 							<p className="text-xs uppercase tracking-[0.14em] text-primary-forest-green/50">
-								{selected.read ? "Read" : "New"} · {formatDate(selected.date)}
+								{active.read ? "Read" : "New"} · {formatDate(active.date)}
 							</p>
-							<h4 className="mt-1 text-base font-semibold">{selected.subject}</h4>
-							<p className="mt-1 text-xs text-primary-forest-green/60">
-								From {selected.sender}
+							<h4 className="mt-1 text-base font-semibold">{active.subject}</h4>
+							<p className="mt-1 text-xs text-primary-forest-green/60">From {active.sender}</p>
+							<p className="mt-0.5 text-xs text-primary-forest-green/60">
+								To {describeRecipients(active)}
 							</p>
 							<p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-primary-forest-green/80">
-								{selected.body}
+								{active.body}
 							</p>
 						</>
 					) : (
